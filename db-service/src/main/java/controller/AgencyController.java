@@ -1,6 +1,8 @@
 package controller;
 
 import domain.Agency;
+import io.smallrye.common.annotation.NonBlocking;
+import io.smallrye.mutiny.Uni;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Context;
@@ -19,30 +21,36 @@ public class AgencyController {
 
     @POST
     @Transactional
-    public RestResponse<Void> created(Agency agency, @Context UriInfo uriInfo) {
-        this.agencyService.created(agency);
-        return RestResponse.created(uriInfo.getAbsolutePath());
+    @NonBlocking
+    public Uni<RestResponse<Void>> created(Agency agency, @Context UriInfo uriInfo) {
+        return this.agencyService.created(agency)
+                .replaceWith(RestResponse
+                        .created(uriInfo.getAbsolutePathBuilder().build()));
     }
 
     @GET
     @Path("{id}")
-    public RestResponse<Agency> searchById(Long id) {
-        Agency agency = this.agencyService.searchById(id);
-        return RestResponse.ok();
+    public Uni<RestResponse<Agency>> searchById(Long id) {
+        return this.agencyService
+                .searchById(id)
+                .onItem()
+                .transform(agency -> RestResponse.ok());
     }
 
     @DELETE
     @Transactional
     @Path("{id}")
-    public RestResponse<Void> delete(Long id) {
-        this.agencyService.delete(id);
-        return RestResponse.ok();
+    public Uni<RestResponse<Void>> delete(Long id) {
+        return this.agencyService
+                .delete(id)
+                .replaceWith(RestResponse.ok());
     }
 
     @PUT
     @Transactional
-    public RestResponse<Void> change(Agency agency) {
-        this.agencyService.change(agency);
-        return RestResponse.ok();
+    public Uni<RestResponse<Void>> change(Agency agency) {
+        return this.agencyService
+                .change(agency)
+                .replaceWith(RestResponse.ok());
     }
 }

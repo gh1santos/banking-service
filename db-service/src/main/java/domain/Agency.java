@@ -8,7 +8,7 @@ public class Agency {
     public Agency() {
     }
 
-    public Agency(Integer id, String name, String legalName, String cnpj, Address address){
+    public Agency(Long id, String name, String legalName, String cnpj, Address address){
         this.id = id;
         this.name = name;
         this.legalName = legalName;
@@ -18,7 +18,7 @@ public class Agency {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Integer id;
+    private Long id;
     private String name;
     @Column(name = "legal_name")
     private String legalName;
@@ -27,7 +27,7 @@ public class Agency {
     @JoinColumn(name = "address_id")
     private Address address;
 
-    public Integer getId() {
+    public Long getId() {
         return id;
     }
 

@@ -1,5 +1,6 @@
 package service.http;
 
+import io.smallrye.mutiny.Uni;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
@@ -11,5 +12,5 @@ public interface RegistrationStatusHttpService {
 
     @GET
     @Path("{cnpj}")
-    HttpAgency searchByCnpj(String cnpj);
+    Uni<HttpAgency> searchByCnpj(String cnpj);
 }

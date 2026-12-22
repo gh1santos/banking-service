@@ -5,6 +5,8 @@ import domain.Agency;
 import domain.http.HttpAgency;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
+import io.smallrye.mutiny.Uni;
+import io.vertx.mutiny.core.Vertx;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 import org.junit.jupiter.api.Assertions;
@@ -29,11 +31,14 @@ public class AgencyServiceTest {
     @Test
     public void mustNotRegisterWhenClientReturnsNull(){
         Agency agency = createdAgency();
-        Mockito.when(registrationStatusHttpService.searchByCnpj("123")).thenReturn(null);
+        Mockito.when(registrationStatusHttpService.searchByCnpj("123")).thenReturn(Uni.createFrom().nullItem());
 
-        Assertions.assertThrows(IllegalStateException.class, () -> agencyService.created(agency));
+        Vertx.vertx().runOnContext(() -> {
+            Assertions.assertThrows(IllegalStateException.class, () ->
+                    agencyService.created(agency).await().indefinitely());
 
-        Mockito.verify(agencyRepository, Mockito.never()).persist(agency);
+            Mockito.verify(agencyRepository, Mockito.never()).persist(agency);
+        });
     }
 
     @Test
@@ -41,17 +46,19 @@ public class AgencyServiceTest {
         Agency agency = createdAgency();
         Mockito.when(registrationStatusHttpService.searchByCnpj("123")).thenReturn(createdHttpAgency());
 
-        agencyService.created(agency);
+        Vertx.vertx().runOnContext(() -> {
+                    agencyService.created(agency);
 
-        Mockito.verify(agencyRepository).persist(agency);
+            Mockito.verify(agencyRepository).persist(agency);
+        });
     }
 
     private Agency createdAgency(){
         Address address = new Address(1, "", "", 1);
-        return new Agency(1, "", "", "123", address);
+        return new Agency(1L, "", "", "123", address);
     }
 
-    private HttpAgency createdHttpAgency(){
-        return new HttpAgency("", "", "123", "ACTIVE");
+    private Uni<HttpAgency> createdHttpAgency(){
+        return Uni.createFrom().item(new HttpAgency("", "", "123", "ACTIVE"));
     }
 }

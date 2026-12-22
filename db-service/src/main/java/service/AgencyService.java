@@ -4,7 +4,10 @@ import domain.Agency;
 import domain.http.HttpAgency;
 import domain.http.RegistrationStatus;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.quarkus.hibernate.reactive.panache.common.WithSession;
+import io.quarkus.hibernate.reactive.panache.common.WithTransaction;
 import io.quarkus.logging.Log;
+import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 import repository.AgencyRepository;
@@ -25,36 +28,47 @@ public class AgencyService {
         this.meterRegistry = meterRegistry;
     }
 
-    public void created(Agency agency) {
-        HttpAgency httpAgency =
+    @WithTransaction
+    public Uni<Void> created(Agency agency) {
+        Uni<HttpAgency> httpAgency =
                 registrationStatusHttpService.searchByCnpj(agency.getCnpj());
-        if(httpAgency != null &&
-                httpAgency.getRegistrationStatus().equals(RegistrationStatus.ACTIVE)){
+        return httpAgency
+                .onItem()
+                .ifNull()
+                .failWith(IllegalStateException::new)
+                .onItem().transformToUni(item -> persistIfActive(agency, item));
+    }
+
+    private Uni<Void> persistIfActive(Agency agency, HttpAgency httpAgency) {
+        if(httpAgency.getRegistrationStatus().equals(RegistrationStatus.ACTIVE)){
             Log.info("Agency with CNPJ " + agency.getCnpj() + " has been registered");
             meterRegistry.counter("agency-created-counter").increment();
-            agencyRepository.persist(agency);
+            return agencyRepository.persist(agency).replaceWithVoid();
         }else {
             Log.info("Agency with CNPJ " + agency.getCnpj() + " was not registered");
             meterRegistry.counter("agency-not-created-counter").increment();
-            throw new IllegalStateException("Agency already exists");
+            return Uni.createFrom().failure(new IllegalStateException("Agency with CNPJ " + agency.getCnpj() + " was not registered"));
         }
     }
 
-    public Agency searchById(Long id) {
+    @WithSession
+    public Uni<Agency> searchById(Long id) {
         return agencyRepository.findById(id);
     }
 
-    public void delete(Long id) {
+    @WithTransaction
+    public Uni<Void> delete(Long id) {
         Log.info("Agency with CNPJ " + id + " it was deleted");
-        agencyRepository.deleteById(id);
+        return agencyRepository.deleteById(id).replaceWithVoid();
     }
 
-    public void change(Agency agency) {
+    @WithTransaction
+    public Uni<Void> change(Agency agency) {
         Log.info("Agency with CNPJ " + agency.getCnpj() + " it was changed");
-        agencyRepository.update("name = ?1, companyName = ?2, taxId = ?3 where id = ?4",
+        return agencyRepository.update("name = ?1, companyName = ?2, taxId = ?3 where id = ?4",
                 agency.getName(),
                 agency.getLegalName(),
                 agency.getCnpj(),
-                agency.getId());
+                agency.getId()).replaceWithVoid();
     }
 }
