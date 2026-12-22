@@ -1,12 +1,35 @@
 services:
-postgres-db-banking-service:
-  image: postgres:14
-  container_name: postgres-db-alura-banking-service-container
-  environment:
+  postgres-db-banking-service:
+    image: postgres:14
+    container_name: postgres-db-alura-banking-service-container
+    environment:
     - POSTGRES_USER=
     - POSTGRES_PASSWORD=
-    - POSTGRES_DB=agencia
-  ports:
+      - POSTGRES_DB=agencia
+    ports:
     - 5433:5432
-  volumes:
+    volumes:
     - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+  zookeeper-service:
+    image: confluentinc/cp-zookeeper:latest
+    container_name: zookeeper-db
+    restart: always
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  kafka-service:
+    image: confluentinc/cp-kafka:latest
+    container_name: kafka-db
+    restart: always
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper-db:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    depends_on:
+      - zookeeper-db
