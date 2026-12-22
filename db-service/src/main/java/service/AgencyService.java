@@ -9,6 +9,8 @@ import io.quarkus.hibernate.reactive.panache.common.WithTransaction;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import org.eclipse.microprofile.faulttolerance.CircuitBreaker;
+import org.eclipse.microprofile.faulttolerance.Fallback;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 import repository.AgencyRepository;
 import service.http.RegistrationStatusHttpService;
@@ -29,6 +31,13 @@ public class AgencyService {
     }
 
     @WithTransaction
+    @CircuitBreaker(
+            requestVolumeThreshold = 5,
+            failureRatio = 0.5,
+            delay = 2000,
+            successThreshold = 2
+    )
+    @Fallback(fallbackMethod = "callFallback")
     public Uni<Void> created(Agency agency) {
         Uni<HttpAgency> httpAgency =
                 registrationStatusHttpService.searchByCnpj(agency.getCnpj());
@@ -49,6 +58,11 @@ public class AgencyService {
             meterRegistry.counter("agency-not-created-counter").increment();
             return Uni.createFrom().failure(new IllegalStateException("Agency with CNPJ " + agency.getCnpj() + " was not registered"));
         }
+    }
+
+    private Uni<Void> callFallback(Agency agency) {
+        Log.info("Agency with CNPJ " + agency.getCnpj() + " it was not added because an error occurred.");
+        return Uni.createFrom().nullItem();
     }
 
     @WithSession

@@ -2,6 +2,7 @@ package controller;
 
 import domain.Agency;
 import io.smallrye.common.annotation.NonBlocking;
+import io.smallrye.faulttolerance.api.RateLimit;
 import io.smallrye.mutiny.Uni;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.*;
@@ -29,6 +30,7 @@ public class AgencyController {
     }
 
     @GET
+    @RateLimit(value = 5, window = 10)
     @Path("{id}")
     public Uni<RestResponse<Agency>> searchById(Long id) {
         return this.agencyService
